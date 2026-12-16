@@ -11,8 +11,6 @@ add_library(Engine STATIC Engine.cpp)
 target_include_directories(Engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(Engine PUBLIC SDL3::SDL3 PRIVATE OpenGL::GL)
 
-add_executable(Tetris Tetris/Tetris.cpp)
-target_link_libraries(Tetris PRIVATE Engine)
-
-add_executable(Pong Pong/pong2.cpp)
-target_link_libraries(Pong PRIVATE Engine)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+add_subdirectory(Tetris games/Tetris)
+add_subdirectory(Pong games/Pong)
