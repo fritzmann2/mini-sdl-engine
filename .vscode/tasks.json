@@ -1,0 +1,21 @@
+{
+    "tasks": [
+        {
+            "type": "cmake",
+            "label": "CMake: Build",
+            "command": "build",
+            "targets": [
+                "Pong",
+                "Tetris"
+            ],
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        }
+    ],
+    "version": "2.0.0"
+}

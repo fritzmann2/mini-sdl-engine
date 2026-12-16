@@ -1,0 +1,28 @@
+# CMake und Build-Ausgaben
+/build/
+/cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+CMakeUserPresets.json
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dll
+*.dylib
+*.exe
+
+# Lokal erstellte Programme
+/meine-engine
+/pong2
+/Pong/Pong
+/Tetris/Tetris
+
+# Lokale Konfiguration
+/.agents/
+/.aws/
+/.codex/
