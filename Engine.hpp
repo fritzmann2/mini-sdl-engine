@@ -190,7 +190,5 @@ int terminateprogram(SDL_Management*);
 int updateWindow(SDL_Management*);
 bool isKeyDown(SDL_Scancode);
 
-int drawSquare(SDL_Window*, Square*);
-int drawCircle(SDL_Window*, Circle*);
 int drawChar(SDL_Window*, Char*);
 int drawString(SDL_Window*, Sentence*);

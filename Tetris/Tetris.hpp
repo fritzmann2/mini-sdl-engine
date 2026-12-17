@@ -164,6 +164,8 @@ class Field {
 
         int squarelen;
 
+        int previnput = 0;
+
         // Score Text
         Sentence score;
         
@@ -213,8 +215,9 @@ Field initFild(Vector2 windowSize);
 int Update(Field *p_field, SDL_Management *p_sdl_management);
 void updateFps(Field *p_field, int *fps);
 int renderField(Field *p_field, SDL_Management * p_sdl_management);
-Block generateBlock(BlockLibrary *library, int x, int y);
+Block generateBlock(BlockLibrary *library, int x, int y, int blockoffset);
 void updateFallingBlock(Field* p_field);
+void dropBlock(Field *p_field);
 bool canMoveTo(Field*, Vector2 target);
 int placeBlock(Field*);
 

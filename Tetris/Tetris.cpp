@@ -111,37 +111,32 @@ void updateFps(Field *p_field, int *fps)
 
 void updateFallingBlock(Field *p_field){
     if (SDL_GetTicksNS() - p_field->prevfallcounter >= 1000000000 * 2 / p_field->fallspeed){ // fallspeed bestimmt wie häufig der Block in 2 sekunden fällt
-        p_field->fallingBlock.cords.Y -= p_field->playingField.grid.height;
+        p_field->fallingBlock.cords.Y -= p_field->squarelen;
         p_field->prevfallcounter = SDL_GetTicksNS();
     }
     int input = getinput();
-    int xcord = 0;
-    int ycord = 0;
-    if (input == 1 || -1){
-         xcord = input;
+    int previnput = p_field->previnput;
+    if (input == 3 && previnput != 3){
+        dropBlock(p_field);
     }
-    else if (input == 2 || 3){
-        ycord = input;
+    else if (input == -1 && previnput != -1){
+        p_field->fallingBlock.cords.X -= p_field->squarelen;
     }
-    Vector2 wantMoveTo = Vector2 {p_field->fallingBlock.cords.X + xcord * p_field->squarelen, p_field->fallingBlock.cords.Y};
-    if (!canMoveTo(p_field, wantMoveTo)){
-        placeBlock(p_field);
-        p_field->fallingBlock = generateBlock(&p_field->library, p_field->playingField.square.form.X / 2 - 10, 0);
+    else if (input == 1 && previnput != 1){
+        p_field->fallingBlock.cords.X += p_field->squarelen;
     }
+    p_field->previnput = input;
 }
 
-bool canMoveTo(Field *p_field, Vector2 wantMoveTo){
-
-    for (int x = 0; x < p_field->fallingBlock.blockform.width; x++){
-        for (int y = 0; y < p_field->fallingBlock.blockform.height; y++){
-            if (p_field->fallingBlock.blockform.cells[y][x] == 1){
-                if (wantMoveTo.X <= x * p_field->squarelen || wantMoveTo.X + p_field->squarelen >= p_field->playingField.square.form.X - p_field->squarelen ||
-                    wantMoveTo.Y <= y * p_field->squarelen || wantMoveTo.Y + p_field->squarelen >= p_field->playingField.square.form.Y - p_field->squarelen){
-                    return false;
-                }
-            }
-        }
+void dropBlock(Field *p_field){
+    while (canMoveTo(p_field, Vector2{p_field->fallingBlock.cords.X, p_field->fallingBlock.cords.Y - p_field->squarelen})){
+        p_field->fallingBlock.cords.Y -= p_field->squarelen;
     }
+    placeBlock(p_field);
+}
+
+bool canMoveTo(Field *p_field, Vector2 wantMoveTo)
+{
     return false;
 }
 
@@ -169,7 +164,6 @@ Field initFild(Vector2 windowSize){
     field.playingField.square.color = Color{0.2f, 0.2f, 0.2f, 1.0f};
 
     field.playingField.grid = Grid{devider / 2 - 2, devider - 2}; // Setzen der Gridgröße basierend auf der Anzahl der Quadrate
-    
 
     field.SideBoard.square.cords = Vector2{(windowSize.X / 2 + squareSize), (double)squareSize};
     field.SideBoard.square.form = Vector2{(windowSize.X / 2 - squareSize * 2), (windowSize.Y - squareSize * 2)};
@@ -181,20 +175,21 @@ Field initFild(Vector2 windowSize){
     field.counterFPS.cords = Vector2{field.form.form.X - squareSize * 10, field.form.form.Y - squareSize * 4};
     field.counterFPS.charHeight = field.squarelen;
     for (int i = 0; i < 3; i++){
-        field.NextBlocks[i] = generateBlock(&field.library, field.playingField.square.form.X / 2 - 10, field.playingField.square.form.Y - 50 - i * 50);
+        field.NextBlocks[i] = generateBlock(&field.library, field.playingField.square.form.X / 2 - 10, field.playingField.square.form.Y - 50 - i * 50, squareSize);
     }
     field.prevfallcounter = SDL_GetTicksNS(); 
     field.fallspeed = 1;   
-    field.fallingBlock = generateBlock(&field.library, field.playingField.square.form.X / 2 - 10, windowSize.Y - 50);
+    field.fallingBlock = generateBlock(&field.library, field.playingField.grid.width / 2 * field.squarelen, field.playingField.grid.height * field.squarelen - field.squarelen * 4, squareSize);
 
     return field;
 }
 
 // ---Generiert Blöcke---
-Block generateBlock(BlockLibrary *library, int x, int y){
+Block generateBlock(BlockLibrary *library, int x, int y, int blockoffset){
     Block block{};
     block = library->blocks[rand() % std::size(library->blocks)];
     block.cords = Vector2{static_cast<double>(x), static_cast<double>(y)};
+    block.cords.X -= (block.blockform.width - block.blockform.width % 2) / 2 * blockoffset;
     return block;
 }
 
@@ -204,6 +199,8 @@ int renderField(Field *p_field, SDL_Management * p_sdl_management){
     renderer.submit(p_field->form);
     renderer.submit(p_field->playingField.square);
     renderer.submit(p_field->SideBoard.square);
+    
+    //p_field->playingField.grid.DrawGrid(p_sdl_management->window, p_field->squarelen, p_field->playingField.square.cords, &renderer);
     renderer.submit(p_field->score);
     renderer.submit(p_field->counterFPS);
     
@@ -213,8 +210,7 @@ int renderField(Field *p_field, SDL_Management * p_sdl_management){
         block.drawBlock(p_sdl_management->window, p_field->squarelen, p_field->SideBoard.square.cords, &renderer);        
     }
 
-    //p_field->playingField.grid.DrawGrid(p_sdl_management->window, p_field->squarelen, p_field->playingField.square.cords, &renderer);
-    p_field->fallingBlock.drawBlock(p_sdl_management->window, p_field->squarelen, p_field->SideBoard.square.cords, &renderer);
+    p_field->fallingBlock.drawBlock(p_sdl_management->window, p_field->squarelen, {0, 0}, &renderer);
     renderer.flush();
     return updateWindow(p_sdl_management);
 }
