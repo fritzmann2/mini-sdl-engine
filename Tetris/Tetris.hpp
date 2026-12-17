@@ -35,10 +35,10 @@ public:
         cords = Vector2{};
     }
 
-    void DrawGrid(SDL_Window* window, double cellSize, Vector2 offset) const {
+    void DrawGrid(SDL_Window* window, double cellSize, Vector2 offset, Renderer *renderer) const {
         Square cell{offset, {cellSize * width, cellSize * height}};
         cell.color = {0.0f, 0.0f, 1.0f, 0.5f};
-        drawSquare(window, &cell);
+        renderer->submit(cell);
         for (int row = 0; row < height; ++row) {
             for (int col = 0; col < width; ++col) {
                 if (cells[row][col] != 0) {
@@ -52,7 +52,7 @@ public:
                 Vector2 borderPosition{position.X + cellSize * 0.1, position.Y + cellSize * 0.1};
                 Square border{borderPosition, {cellSize*0.8, cellSize*0.8}};
                 border.color = {0.5f, 0.5f, 0.5f, 0.5f};
-                drawSquare(window, &border);
+                renderer->submit(border);
             }
         }
     }
@@ -75,7 +75,7 @@ class Block {
             cords = tempcords;
         }
 
-        void drawBlock(SDL_Window* window, double cellSize, Vector2 offset) const{
+        void drawBlock(SDL_Window* window, double cellSize, Vector2 offset, Renderer *renderer) const{
             const Grid& grid = blockform;
             
             for (int row = 0; row < grid.height; ++row) {
@@ -94,8 +94,8 @@ class Block {
                     Vector2 borderPosition{position.X + cellSize * 0.1, position.Y + cellSize * 0.1};
                     Square border{borderPosition, {cellSize*0.8, cellSize*0.8}};
                     border.color = {0.5f, 0.5f, 0.5f, 1.0f};
-                    drawSquare(window, &cell);
-                    drawSquare(window, &border);
+                    renderer->submit(cell);
+                    renderer->submit(border);
                 }
             }
         }

@@ -194,54 +194,22 @@ int setDrawArea(const Vector2& position, const Vector2& size){
     return 1;
 }
 
-// ---zeichnet ein Quadrat in das Bild---
-int drawSquare(SDL_Window *p_window, Square *p_square){
-    glEnable(GL_SCISSOR_TEST);
-    applyColor(p_square->color);
-    setDrawArea(p_square->cords, p_square->form);
-    glClear(GL_COLOR_BUFFER_BIT);
 
-    glDisable(GL_SCISSOR_TEST);
-
-    return 1;
-}
-
-// ---zeichnet einen Kreis in das Bild---
-int drawCircle(SDL_Window *p_window, Circle *p_circle){
-
-    if (p_circle->radius <= 0)
-    {
+int drawChar(const Char* character)
+{
+    if (character->height <= 0) {
         return 0;
     }
 
-    glEnable(GL_SCISSOR_TEST);
-    applyColor(p_circle->color);
-
-    for (int dy = -p_circle->radius; dy <= p_circle->radius; ++dy){
-        int halfWidth = static_cast<int>(std::sqrt(p_circle->radius * p_circle->radius - dy * dy));
-        setDrawArea(Vector2{p_circle->cords.X - halfWidth, p_circle->cords.Y + dy}, Vector2{(double)(2 * halfWidth + 1), 1});
-        glClear(GL_COLOR_BUFFER_BIT);
-    }
-
-    glDisable(GL_SCISSOR_TEST);
-    
-    return 1;
-}
-
-// ---zeichnet ein Simbol---
-int drawChar(SDL_Window*, Char* character)
-{
-    if (character->height <= 0) return 0;
-
     const auto& glyph = FontData::getGlyph(character->buchstabe);
-    const float scale = float(character->height) / FontData::referenceHeight;
+    const float scale = static_cast<float>(character->height)
+                      / FontData::referenceHeight;
     const int advance = std::lround(glyph.advance * scale);
 
-    // Leerzeichen verschieben den Cursor, haben aber kein Rechteck.
-    if (glyph.width == 0) return advance;
+    if (glyph.width == 0) {
+        return advance;
+    }
 
-    // Die Adresse verrät den Index im Glyphen-Array.
-    // Das Fragezeichen liegt separat und hat deshalb einen eigenen Slot.
     const std::size_t slot = &glyph == &FontData::fallbackGlyph
         ? GlyphAtlas::fallbackIndex
         : static_cast<std::size_t>(&glyph - FontData::glyphs);
@@ -251,42 +219,123 @@ int drawChar(SDL_Window*, Char* character)
     const float u1 = (atlasX + glyph.width) / GlyphAtlas::atlasWidth;
 
     const float left = character->cords.X;
-    const float bottom = character->cords.Y -
-        (FontData::rowCount - FontData::baselineRow) * scale;
+    const float bottom = character->cords.Y
+        - (FontData::rowCount - FontData::baselineRow) * scale;
     const float right = left + glyph.width * scale;
     const float top = bottom + FontData::rowCount * scale;
 
-    glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, glyphTexture);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glColor4f(1, 1, 1, 1);
 
-    // Jede Ecke bekommt zuerst ihre Position in der Textur und dann im Fenster.
-    glBegin(GL_QUADS);
     glTexCoord2f(u0, 0); glVertex2f(left, bottom);
     glTexCoord2f(u1, 0); glVertex2f(right, bottom);
     glTexCoord2f(u1, 1); glVertex2f(right, top);
-    glTexCoord2f(u0, 1); glVertex2f(left, top);
-    glEnd();
 
-    glDisable(GL_BLEND);
-    glDisable(GL_TEXTURE_2D);
+    glTexCoord2f(u0, 0); glVertex2f(left, bottom);
+    glTexCoord2f(u1, 1); glVertex2f(right, top);
+    glTexCoord2f(u0, 1); glVertex2f(left, top);
+
     return advance;
 }
 
+void Renderer::submit(const Square& square)
+{
+    commands.emplace_back(square);
+}
 
-// ---zeichnet Strings---
-int drawString(SDL_Window *p_window, Sentence *p_string){
-    Vector2 cursor{0, 0};
-    for (std::size_t i = 0; i < p_string->sentence.size(); ++i){
-        Char character = Char{p_string->sentence.at(i), Vector2{p_string->cords.X + cursor.X, p_string->cords.Y}, p_string->charHeight};
-        if (character.buchstabe == ' '){
-            cursor.X += 9;
-            continue;
+void Renderer::submit(const Sentence& sentence)
+{
+    commands.emplace_back(sentence);
+}
+
+void Renderer::submit(const Circle& circle)
+{
+    commands.emplace_back(circle);
+}
+
+void Renderer::flush()
+{
+    bool textBatch = false;
+
+    glBegin(GL_TRIANGLES);
+
+    for (const auto& command : commands) {
+        const bool isText = std::holds_alternative<Char>(command)
+                         || std::holds_alternative<Sentence>(command);
+
+        if (isText != textBatch) {
+            glEnd();
+
+            if (isText) {
+                glEnable(GL_TEXTURE_2D);
+                glBindTexture(GL_TEXTURE_2D, glyphTexture);
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            } else {
+                glDisable(GL_BLEND);
+                glDisable(GL_TEXTURE_2D);
+            }
+
+            textBatch = isText;
+            glBegin(GL_TRIANGLES);
         }
-        int advance = drawChar(p_window, &character);
-        cursor.X += advance;
+
+        if (const auto* square = std::get_if<Square>(&command)) {
+            const double left = square->cords.X;
+            const double bottom = square->cords.Y;
+            const double right = left + square->form.X;
+            const double top = bottom + square->form.Y;
+
+            glColor3f(square->color.r, square->color.g, square->color.b);
+
+            glVertex2d(left, bottom);
+            glVertex2d(right, bottom);
+            glVertex2d(right, top);
+
+            glVertex2d(left, bottom);
+            glVertex2d(right, top);
+            glVertex2d(left, top);
+        } else if (const auto* circle = std::get_if<Circle>(&command)) {
+            const double x = circle->cords.X;
+            const double y = circle->cords.Y;
+            const double radius = circle->radius;
+            constexpr int segments = 36;
+            constexpr double step = 6.283185307179586 / segments;
+
+            glColor3f(circle->color.r, circle->color.g, circle->color.b);
+
+            for (int i = 0; i < segments; ++i) {
+                const double a = i * step;
+                const double b = (i + 1) * step;
+
+                glVertex2d(x, y);
+                glVertex2d(x + radius * std::cos(a), y + radius * std::sin(a));
+                glVertex2d(x + radius * std::cos(b), y + radius * std::sin(b));
+            }
+        } else if (const auto* sentence = std::get_if<Sentence>(&command)) {
+            double cursorX = sentence->cords.X;
+
+            for (char letter : sentence->sentence) {
+                if (letter == ' ') {
+                    cursorX += 9;
+                    continue;
+                }
+
+                const Char character{
+                    letter, {cursorX, sentence->cords.Y}, sentence->charHeight
+                };
+                cursorX += drawChar(&character);
+            }
+        } else if (const auto* character = std::get_if<Char>(&command)) {
+            drawChar(character);
+        }
     }
-    return 1;
+
+    glEnd();
+
+    if (textBatch) {
+        glDisable(GL_BLEND);
+        glDisable(GL_TEXTURE_2D);
+    }
+
+    commands.clear();
 }

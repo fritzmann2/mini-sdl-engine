@@ -3,8 +3,33 @@
 #include <SDL3/SDL.h>
 #include <string>
 #include "FontData.hpp"
+#include <variant>
 #include <cmath>
 #include <vector>
+
+class SDL_Management;
+class Vector2;
+class Color;
+class DrawableObject;
+class Triangle;
+class Square;
+class Circle;
+class Char;
+class Sentence;
+class Renderer;
+
+class Renderer
+{
+    private:
+        std::vector<std::variant<Square, Circle, Char, Sentence>> commands;
+
+    public:
+        void submit(const Square& square);
+        void submit(const Circle& circle);
+        void submit(const Sentence& sentence);
+        void submit(const Char& character);
+        void flush();
+};
 
 class SDL_Management
 {
@@ -17,6 +42,9 @@ class SDL_Management
 
         // Hier legt SDL_PollEvent das zuletzt abgeholte Ereignis ab.
         SDL_Event event{};
+
+        // Renderer welcher alle objekte speichert und zeichnet.
+        Renderer renderer;
 
         // Soll-Abstand zwischen zwei Bildwechseln in Nanosekunden.
         // 0 deaktiviert das FPS-Limit.
@@ -153,17 +181,7 @@ class Sentence
         int charHeight;
 };
 
-class Renderer
-{
-public:
-    std::vector<Square> squares;
-    std::vector<Circle> circles;
-    std::vector<Char> chars;
 
-    
-
-    void flush();
-};
 
 int initProgram(SDL_Management*, Vector2*, int fpslimit);
 void updateDeltaTime(SDL_Management *p_sdl_management);

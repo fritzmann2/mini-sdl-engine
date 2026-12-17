@@ -243,12 +243,13 @@ Sentence initSentance(SDL_Window *p_window,std::string text, int score, Vector2 
 
 // ---zeichnet das Feld---
 int renderField(Field *p_field, SDL_Management * p_sdl_management){
-    
-    drawSquare(p_sdl_management->window, &p_field->form);
-    drawSquare(p_sdl_management->window, &p_field->paddle.square);
-    drawCircle(p_sdl_management->window, &p_field->ball.form);
-    drawString(p_sdl_management->window, &p_field->score);
-    drawString(p_sdl_management->window, &p_field->counterFPS);
+    auto& renderer = p_sdl_management->renderer;
+    renderer.submit(p_field->form);
+    renderer.submit(p_field->paddle.square);
+    renderer.submit(p_field->ball.form);
+    renderer.submit(p_field->score);
+    renderer.submit(p_field->counterFPS);
+    renderer.flush();
 
     return updateWindow(p_sdl_management);;
 }

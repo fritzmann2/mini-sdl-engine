@@ -200,18 +200,21 @@ Block generateBlock(BlockLibrary *library, int x, int y){
 
 // ---zeichnet das Feld---
 int renderField(Field *p_field, SDL_Management * p_sdl_management){
-    drawSquare(p_sdl_management->window, &p_field->form);
-    drawSquare(p_sdl_management->window, &p_field->playingField.square);
-    drawSquare(p_sdl_management->window, &p_field->SideBoard.square);
-    drawString(p_sdl_management->window, &p_field->score);
-    drawString(p_sdl_management->window, &p_field->counterFPS);
+    auto& renderer = p_sdl_management->renderer;
+    renderer.submit(p_field->form);
+    renderer.submit(p_field->playingField.square);
+    renderer.submit(p_field->SideBoard.square);
+    renderer.submit(p_field->score);
+    renderer.submit(p_field->counterFPS);
+    
 
     for (const Block& block : p_field->NextBlocks) {
         const Grid& grid = block.blockform;
-        block.drawBlock(p_sdl_management->window, p_field->squarelen, p_field->SideBoard.square.cords);        
+        block.drawBlock(p_sdl_management->window, p_field->squarelen, p_field->SideBoard.square.cords, &renderer);        
     }
-    p_field->playingField.grid.DrawGrid(p_sdl_management->window, p_field->squarelen, p_field->playingField.square.cords);
-    p_field->fallingBlock.drawBlock(p_sdl_management->window, p_field->squarelen, p_field->SideBoard.square.cords);
 
+    //p_field->playingField.grid.DrawGrid(p_sdl_management->window, p_field->squarelen, p_field->playingField.square.cords, &renderer);
+    p_field->fallingBlock.drawBlock(p_sdl_management->window, p_field->squarelen, p_field->SideBoard.square.cords, &renderer);
+    renderer.flush();
     return updateWindow(p_sdl_management);
 }
