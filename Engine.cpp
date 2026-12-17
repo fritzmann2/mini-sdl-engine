@@ -33,16 +33,16 @@ static void setPixelProjection(int width, int height)
     glLoadIdentity();
 }
 
-int terminateprogram(SDL_Management *psdl_management){
-    SDL_GL_DestroyContext(psdl_management->context);
-    SDL_DestroyWindow(psdl_management->window);
+int terminateprogram(SDL_Management *p_sdl_management){
+    SDL_GL_DestroyContext(p_sdl_management->context);
+    SDL_DestroyWindow(p_sdl_management->window);
     SDL_Quit();
     return 1;
 }
 
 
 // ---richtet das Fenster ein---
-int initProgram(SDL_Management *psdl_management, Vector2 *windowSize, int fpslimit){
+int initProgram(SDL_Management *p_sdl_management, Vector2 *windowSize, int fpslimit){
 
     SDL_PumpEvents();
     if (!SDL_Init(SDL_INIT_VIDEO))
@@ -54,7 +54,7 @@ int initProgram(SDL_Management *psdl_management, Vector2 *windowSize, int fpslim
     
     if (windowSize->X > 0 && windowSize->Y > 0)
     {
-        psdl_management->window = SDL_CreateWindow(
+        p_sdl_management->window = SDL_CreateWindow(
             "ME Engine",
             windowSize->X,
             windowSize->Y,
@@ -64,7 +64,7 @@ int initProgram(SDL_Management *psdl_management, Vector2 *windowSize, int fpslim
 
     else
     {
-        psdl_management->window = SDL_CreateWindow(
+        p_sdl_management->window = SDL_CreateWindow(
             "ME Engine",
             800,
             800,
@@ -73,21 +73,21 @@ int initProgram(SDL_Management *psdl_management, Vector2 *windowSize, int fpslim
 
     }
 
-    if (psdl_management->window == nullptr)
+    if (p_sdl_management->window == nullptr)
     {
         SDL_Log("Fenster konnte nicht erstellt werden: %s", SDL_GetError());
         SDL_Quit();
         return 1;
     }
 
-    psdl_management->context = SDL_GL_CreateContext(psdl_management->window);
+    p_sdl_management->context = SDL_GL_CreateContext(p_sdl_management->window);
 
     
 
-    if (psdl_management->context == nullptr)
+    if (p_sdl_management->context == nullptr)
     {
         SDL_Log("OpenGL konnte nicht starten: %s", SDL_GetError());
-        SDL_DestroyWindow(psdl_management->window);
+        SDL_DestroyWindow(p_sdl_management->window);
         SDL_Quit();
         return 1;
     }
@@ -100,12 +100,12 @@ int initProgram(SDL_Management *psdl_management, Vector2 *windowSize, int fpslim
 
     int width = 0;
     int height = 0;
-    if (SDL_GetWindowSizeInPixels(psdl_management->window, &width, &height)) {
+    if (SDL_GetWindowSizeInPixels(p_sdl_management->window, &width, &height)) {
         setPixelProjection(width, height);
     }
 
-    psdl_management->frameIntervalNs = fpslimit > 0 ? 1'000'000'000ULL / static_cast<Uint64>(fpslimit) : 0;
-    psdl_management->nextSwapNs = 0;
+    p_sdl_management->frameIntervalNs = fpslimit > 0 ? 1'000'000'000ULL / static_cast<Uint64>(fpslimit) : 0;
+    p_sdl_management->nextSwapNs = 0;
 
     if (!SDL_GL_SetSwapInterval(0)) {
         SDL_Log("VSync konnte nicht deaktiviert werden: %s", SDL_GetError());
@@ -115,38 +115,53 @@ int initProgram(SDL_Management *psdl_management, Vector2 *windowSize, int fpslim
 }
 
 // ---berechnet die delta zeit---
-void updateDeltaTime(SDL_Management *psdl_management){
+void updateDeltaTime(SDL_Management *p_sdl_management){
     Uint64 now = SDL_GetTicksNS();
-    psdl_management->deltaTime = (now - psdl_management->lastFrameTimeNs) / 1'000'000'000.0;
-    psdl_management->lastFrameTimeNs = now;
+    p_sdl_management->deltaTime = (now - p_sdl_management->lastFrameTimeNs) / 1'000'000'000.0;
+    p_sdl_management->lastFrameTimeNs = now;
+    updateFps(p_sdl_management);
+}
+
+// ---berechnet die fps---
+void updateFps(SDL_Management *p_sdl_management){
+    p_sdl_management->fpscount++;
+    if (p_sdl_management->deltaCounter >= 1.0) {
+        p_sdl_management->fps = p_sdl_management->fpscount;
+        p_sdl_management->deltaCounter = 0.0;
+        p_sdl_management->fpscount = 0;
+    }
+    else{
+        p_sdl_management->deltaCounter += p_sdl_management->deltaTime;
+    }
+
 }
 
 // ---erzeugt das fenster also auch nutzbar vor dem updateloop---
-int updateWindow(SDL_Management *psdl_management){
-    updateDeltaTime(psdl_management);
-    Uint64 *now = &psdl_management->lastFrameTimeNs;
-    while (SDL_PollEvent(&psdl_management->event))
+int updateWindow(SDL_Management *p_sdl_management){
+    updateDeltaTime(p_sdl_management);
+    Uint64 *now = &p_sdl_management->lastFrameTimeNs;
+    while (SDL_PollEvent(&p_sdl_management->event))
         {
-            if (psdl_management->event.type == SDL_EVENT_QUIT)
+            if (p_sdl_management->event.type == SDL_EVENT_QUIT)
             {
                 return 0;
             }
-            if (psdl_management->event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
-                setPixelProjection(psdl_management->event.window.data1,
-                                psdl_management->event.window.data2);
+            if (p_sdl_management->event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
+                setPixelProjection(p_sdl_management->event.window.data1,
+                                p_sdl_management->event.window.data2);
             }
         }
-        if (psdl_management->frameIntervalNs > 0) {
+        if (p_sdl_management->frameIntervalNs > 0) {
 
-            if (*now < psdl_management->nextSwapNs) {
-                SDL_DelayPrecise(psdl_management->nextSwapNs - *now);
+            if (*now < p_sdl_management->nextSwapNs) {
+                SDL_DelayPrecise(p_sdl_management->nextSwapNs - *now);
             }
 
-            psdl_management->nextSwapNs =
-                *now + psdl_management->frameIntervalNs;
+            p_sdl_management->nextSwapNs =
+                *now + p_sdl_management->frameIntervalNs;
         }
 
-        SDL_GL_SwapWindow(psdl_management->window);
+        SDL_GL_SwapWindow(p_sdl_management->window);
 
         //SDL_Delay(10);
 

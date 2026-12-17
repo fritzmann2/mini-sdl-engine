@@ -6,6 +6,12 @@
 #include <iterator>
 #include <ctime>
 
+class Grid;
+class Field;
+class Block;
+class BlockLibrary;
+class Board;
+
 
 class Grid {
 public:
@@ -28,6 +34,28 @@ public:
         cells.resize(height, std::vector<char>(width, 0));
         cords = Vector2{};
     }
+
+    void DrawGrid(SDL_Window* window, double cellSize, Vector2 offset) const {
+        Square cell{offset, {cellSize * width, cellSize * height}};
+        cell.color = {0.0f, 0.0f, 1.0f, 0.5f};
+        drawSquare(window, &cell);
+        for (int row = 0; row < height; ++row) {
+            for (int col = 0; col < width; ++col) {
+                if (cells[row][col] != 0) {
+                    continue;
+                }
+
+                const Vector2 position{
+                    cords.X + col * cellSize + offset.X,
+                    cords.Y + (height - 1 - row) * cellSize + offset.Y
+                };
+                Vector2 borderPosition{position.X + cellSize * 0.1, position.Y + cellSize * 0.1};
+                Square border{borderPosition, {cellSize*0.8, cellSize*0.8}};
+                border.color = {0.5f, 0.5f, 0.5f, 0.5f};
+                drawSquare(window, &border);
+            }
+        }
+    }
 };
 
 class Block {
@@ -45,6 +73,31 @@ class Block {
         Block(Grid tempgrid, Vector2 tempcords){
             blockform = tempgrid;
             cords = tempcords;
+        }
+
+        void drawBlock(SDL_Window* window, double cellSize, Vector2 offset) const{
+            const Grid& grid = blockform;
+            
+            for (int row = 0; row < grid.height; ++row) {
+                for (int col = 0; col < grid.width; ++col) {
+                    if (grid.cells[row][col] != 1) {
+                        continue;
+                    }
+
+                    const Vector2 position{
+                        cords.X + col * cellSize + offset.X,
+                        cords.Y + (grid.height - 1 - row ) * cellSize - offset.Y * 4
+                    };
+
+                    Square cell{position, {cellSize, cellSize}};
+                    cell.color = {0.0f, 1.0f, 1.0f, 1.0f};
+                    Vector2 borderPosition{position.X + cellSize * 0.1, position.Y + cellSize * 0.1};
+                    Square border{borderPosition, {cellSize*0.8, cellSize*0.8}};
+                    border.color = {0.5f, 0.5f, 0.5f, 1.0f};
+                    drawSquare(window, &cell);
+                    drawSquare(window, &border);
+                }
+            }
         }
 };
 
@@ -117,17 +170,17 @@ class Field {
         // Punktezahl des Spielers
         int points = 0;
 
+        // Level
+        int level = 1;
+
         // FPS Counter Text
         Sentence counterFPS;
 
-        // FPS Counter
-        int fpscount = 0;
-
-        // Delta Zeit Counter
-        double deltaCounter;
-
         // Fallgeschwindigkeit des fallenden Blocks
-        double fallspeed;
+        int fallspeed;
+
+        // previous fallcounter
+        Uint64 prevfallcounter;
 
         // Spielstatus: 0 = laufend, 1 = Game Over
         int gameover;
@@ -148,7 +201,6 @@ class Field {
 
             // Sideboard wird initialisiert
             SideBoard = Board{};
-            deltaCounter = 0.0;
             points = 0;
             fallspeed = 0.0;
             gameover = 0;
@@ -159,10 +211,10 @@ struct termios original;
 
 Field initFild(Vector2 windowSize);
 int Update(Field *p_field, SDL_Management *p_sdl_management);
-void updateFps(Field *p_field, double deltaTime);
+void updateFps(Field *p_field, int *fps);
 int renderField(Field *p_field, SDL_Management * p_sdl_management);
 Block generateBlock(BlockLibrary *library, int x, int y);
-void updateFallingBlock(Field*, double deltaTime);
+void updateFallingBlock(Field* p_field);
 bool canMoveTo(Field*, Vector2 target);
 int placeBlock(Field*);
 

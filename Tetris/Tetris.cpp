@@ -56,10 +56,9 @@ int main(void){
 int Update(Field *p_field, SDL_Management *p_sdl_management){
 
     // ---Der fallende Block wird aktualisiert---
-    updateFallingBlock(p_field, p_sdl_management->deltaTime);
+    updateFallingBlock(p_field);
 
-    // ---FPS wird aktualisiert---
-    updateFps(p_field, p_sdl_management->deltaTime);
+    updateFps(p_field, &p_sdl_management->fps);
 
     // ---Das Spielfeld wird gerendert und fehler zurügegeben---
     return renderField(p_field, p_sdl_management);
@@ -100,24 +99,21 @@ int getinput(void) {
     return 0;
 }
 
-void updateFps(Field *p_field, double deltaTime){
-    p_field->fpscount++;
-    if (p_field->deltaCounter >= 1.0) {
-        p_field->deltaCounter = 0.0;
-        p_field->counterFPS = Sentence{};
-        p_field->counterFPS.sentence = "FPS: " + std::to_string(p_field->fpscount);
-        p_field->counterFPS.charHeight = p_field->squarelen;
-        p_field->counterFPS.cords = Vector2{p_field->form.form.X - 200, p_field->form.form.Y - 100};
-        p_field->fpscount = 0;
-    }
-    else{
-        p_field->deltaCounter += deltaTime;
-    }
-
+// ---fps darstellung wird aktuallisiert---
+void updateFps(Field *p_field, int *fps)
+{
+    p_field->counterFPS = Sentence{};
+    p_field->counterFPS.sentence = "FPS: " + std::to_string(*fps);
+    p_field->counterFPS.charHeight = p_field->squarelen;
+    p_field->counterFPS.cords = Vector2{p_field->form.form.X - 200, p_field->form.form.Y - 100};
 }
+    
 
-void updateFallingBlock(Field *p_field, double deltaTime){
-    p_field->fallingBlock.cords.Y += p_field->fallspeed * deltaTime;
+void updateFallingBlock(Field *p_field){
+    if (SDL_GetTicksNS() - p_field->prevfallcounter >= 1000000000 * 2 / p_field->fallspeed){ // fallspeed bestimmt wie häufig der Block in 2 sekunden fällt
+        p_field->fallingBlock.cords.Y -= p_field->playingField.grid.height;
+        p_field->prevfallcounter = SDL_GetTicksNS();
+    }
     int input = getinput();
     int xcord = 0;
     int ycord = 0;
@@ -157,8 +153,10 @@ int placeBlock(Field *p_field){
 Field initFild(Vector2 windowSize){
     Field field{};
     field.form.cords = Vector2{0, 0};
-    field.squarelen = 20;
-
+    //field.squarelen = 20;
+    int devider = 40; // Anzahl der Quadrate in der Breite
+    int squareSize = windowSize.X / devider; // Berechnung der Quadratgröße basierend auf der Fensterbreite
+    field.squarelen = squareSize; // Setzen der Quadratgröße im Spielfeld
 
     if (windowSize.X == 0 || windowSize.Y == 0){
         field.form.form = Vector2{800, 800};
@@ -166,23 +164,28 @@ Field initFild(Vector2 windowSize){
     else{
         field.form.form = windowSize;
     }
-    field.playingField.square.cords = Vector2{20, 20};
-    field.playingField.square.form = Vector2{380, 760};
+    field.playingField.square.cords = Vector2{(double)squareSize, (double)squareSize};
+    field.playingField.square.form = Vector2{(windowSize.X / 2 - squareSize * 2), (windowSize.Y - squareSize * 2)};
     field.playingField.square.color = Color{0.2f, 0.2f, 0.2f, 1.0f};
-    field.SideBoard.square.cords = Vector2{420, 20};
-    field.SideBoard.square.form = Vector2{360, 760};
-    field.SideBoard.square.color = Color{0.2f, 0.2f, 0.2f, 1.0f};
 
+    field.playingField.grid = Grid{devider / 2 - 2, devider - 2}; // Setzen der Gridgröße basierend auf der Anzahl der Quadrate
+    
+
+    field.SideBoard.square.cords = Vector2{(windowSize.X / 2 + squareSize), (double)squareSize};
+    field.SideBoard.square.form = Vector2{(windowSize.X / 2 - squareSize * 2), (windowSize.Y - squareSize * 2)};
+    field.SideBoard.square.color = Color{0.2f, 0.2f, 0.2f, 1.0f};
     field.score = Sentence{};
     field.score.sentence = "Score: 0";
-    field.score.cords = Vector2{field.form.form.X - 200, field.form.form.Y - 50};
+    field.score.cords = Vector2{field.form.form.X - squareSize * 10, field.form.form.Y - squareSize * 2};
     field.score.charHeight = field.squarelen;
-    field.counterFPS.cords = Vector2{field.form.form.X - 200, field.form.form.Y - 100};
+    field.counterFPS.cords = Vector2{field.form.form.X - squareSize * 10, field.form.form.Y - squareSize * 4};
     field.counterFPS.charHeight = field.squarelen;
-    field.deltaCounter = 0.0;
     for (int i = 0; i < 3; i++){
         field.NextBlocks[i] = generateBlock(&field.library, field.playingField.square.form.X / 2 - 10, field.playingField.square.form.Y - 50 - i * 50);
     }
+    field.prevfallcounter = SDL_GetTicksNS(); 
+    field.fallspeed = 1;   
+    field.fallingBlock = generateBlock(&field.library, field.playingField.square.form.X / 2 - 10, windowSize.Y - 50);
 
     return field;
 }
@@ -203,30 +206,12 @@ int renderField(Field *p_field, SDL_Management * p_sdl_management){
     drawString(p_sdl_management->window, &p_field->score);
     drawString(p_sdl_management->window, &p_field->counterFPS);
 
-    double cellSize = p_field->squarelen;
     for (const Block& block : p_field->NextBlocks) {
         const Grid& grid = block.blockform;
-
-        for (int row = 0; row < grid.height; ++row) {
-            for (int col = 0; col < grid.width; ++col) {
-                if (grid.cells[row][col] != 1) {
-                    continue;
-                }
-
-                const Vector2 position{
-                    block.cords.X + col * cellSize + p_field->SideBoard.square.cords.X,
-                    block.cords.Y + (grid.height - 1 - row ) * cellSize - p_field->SideBoard.square.cords.Y * 4
-                };
-
-                Square cell{position, {cellSize, cellSize}};
-                cell.color = {0.0f, 1.0f, 1.0f, 1.0f};
-                Vector2 borderPosition{position.X + cellSize * 0.1, position.Y + cellSize * 0.1};
-                Square border{borderPosition, {cellSize*0.8, cellSize*0.8}};
-                border.color = {0.5f, 0.5f, 0.5f, 1.0f};
-                drawSquare(p_sdl_management->window, &cell);
-                drawSquare(p_sdl_management->window, &border);
-            }
-        }
+        block.drawBlock(p_sdl_management->window, p_field->squarelen, p_field->SideBoard.square.cords);        
     }
-    return updateWindow(p_sdl_management);;
+    p_field->playingField.grid.DrawGrid(p_sdl_management->window, p_field->squarelen, p_field->playingField.square.cords);
+    p_field->fallingBlock.drawBlock(p_sdl_management->window, p_field->squarelen, p_field->SideBoard.square.cords);
+
+    return updateWindow(p_sdl_management);
 }

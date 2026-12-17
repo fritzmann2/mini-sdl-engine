@@ -25,10 +25,21 @@ class SDL_Management
         // Geplanter Zeitpunkt für den nächsten Bildwechsel in Nanosekunden.
         // Verwendet dieselbe Zeitbasis wie SDL_GetTicksNS().
         Uint64 nextSwapNs = 0;
-
+        
+        // Zeitpunkt des letzten Bildwechsels in Nanosekunden.
         Uint64 lastFrameTimeNs = 0;
 
+        // Zeit seit dem letzten Bildwechsel in Sekunden.
         double deltaTime = 0;
+
+        // FPS Zähler
+        int fpscount = 0;
+
+        // FPS
+        int fps = 0;
+
+        // Zeit seit letztem FPS Update in Sekunden.
+        double deltaCounter = 0.0;
 };
 
 class Vector2
@@ -74,11 +85,26 @@ class DrawableObject
 
 };
 
+// ---Dreieck zeichnen---
+class Triangle : public DrawableObject
+{
+    public:
+        Vector2 point1;
+        Vector2 point2;
+        Vector2 point3;
+
+        Triangle(Vector2 p1, Vector2 p2, Vector2 p3){
+            point1 = p1;
+            point2 = p2;
+            point3 = p3;
+        }
+};
+
 // ---basisbaustein aus welchem alle anderen teile bestehen---
 class Square : public DrawableObject
 {
     public:
-        // x und y Längen
+
         Vector2 form = {20, 20};
 
         // Farbe wird gesetzt
@@ -94,6 +120,8 @@ class Square : public DrawableObject
 
         Square(){}
 };
+
+
 
 class Circle : public DrawableObject
 {
@@ -125,7 +153,21 @@ class Sentence
         int charHeight;
 };
 
+class Renderer
+{
+public:
+    std::vector<Square> squares;
+    std::vector<Circle> circles;
+    std::vector<Char> chars;
+
+    
+
+    void flush();
+};
+
 int initProgram(SDL_Management*, Vector2*, int fpslimit);
+void updateDeltaTime(SDL_Management *p_sdl_management);
+void updateFps(SDL_Management *p_sdl_management);
 int terminateprogram(SDL_Management*);
 int updateWindow(SDL_Management*);
 bool isKeyDown(SDL_Scancode);
